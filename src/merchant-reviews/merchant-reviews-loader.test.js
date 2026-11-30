@@ -91,5 +91,19 @@ const purchase = (extra) => Object.assign({
   assert.ok([...w.document.scripts].some(s => s.src === 'https://apis.google.com/js/platform.js'), 'carrega platform.js');
   assert.strictEqual(w.___gcfg.lang, 'pt_BR');
 
+  /* selo da loja (store widget) */
+  {
+  let w = boot({ merchantId: 515366215 });
+  assert.ok(!w.document.getElementById('merchantWidgetScript'), 'desligado por padrão');
+  w = boot({ merchantId: 515366215, widget: true });
+  const sc = w.document.getElementById('merchantWidgetScript');
+  assert.ok(sc && /merchantwidget\.js$/.test(sc.src));
+  w.starts = []; w.merchantwidget = { start: o => w.starts.push(o) };
+  sc.dispatchEvent(new w.Event('load'));
+  assert.strictEqual(J(w.starts), J([{ merchant_id: 515366215, position: 'LEFT_BOTTOM', region: 'BR' }]));
+  w = boot({ merchantId: 515366215, widget: { position: 'RIGHT_BOTTOM', bottomMargin: 80, mobileBottomMargin: '70' } }, w => { w.starts = []; w.merchantwidget = { start: o => w.starts.push(o) }; });
+  assert.strictEqual(J(w.starts), J([{ merchant_id: 515366215, position: 'RIGHT_BOTTOM', region: 'BR', bottomMargin: 80, mobileBottomMargin: 70 }]), 'script já carregado: inicia direto');
+  }
+
   console.log('ALL TESTS PASSED:', file.split('/').pop());
 })().catch(e => { console.error('FAIL', e.message, e.stack.split('\n')[1]); process.exit(1); });

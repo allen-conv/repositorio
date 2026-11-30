@@ -1,5 +1,5 @@
 /*!
- * merchant-reviews-loader v1.0.0 — Convertr / Performance
+ * merchant-reviews-loader v1.1.0 — Convertr / Performance
  * Exibe o opt-in de avaliações do Google (Google Customer Reviews / Merchant Center) na
  * página de confirmação da compra das lojas Convertr.
  *
@@ -10,6 +10,7 @@
  *   - data estimada de entrega a partir do frete da plataforma (data ou prazo em dias),
  *     com dias de margem configuráveis; na falta, um prazo padrão
  *   - GTIN dos produtos opcional (melhora as avaliações de produto)
+ *   - selo da loja (store widget do Merchant Center) em todas as páginas, opcional (widget)
  *
  * Configuração ANTES do script:
  *   window.cvtMerchantReviewsConfig = {
@@ -20,6 +21,8 @@
  *     extraDeliveryDays: 2,           // margem somada ao prazo (o Google envia a pesquisa após a entrega)
  *     defaultCountry: 'BR',
  *     gtinField: null,                // campo do item com o GTIN/EAN (ex.: 'gtin', 'ean'); null = não envia
+ *     widget: false,                  // selo da loja: true, ou { position: 'LEFT_BOTTOM' | 'RIGHT_BOTTOM',
+ *                                     //   region: 'BR', sideMargin, bottomMargin, mobileSideMargin, mobileBottomMargin }
  *     lang: 'pt_BR', debug: false
  *   };
  */
@@ -138,6 +141,28 @@
     return orig.apply(dl, arguments);
   };
 
-  w.cvtMerchantReviews = { version: '1.0.0', show: render };
-  log('pronto | merchant', MID, '| estilo', STYLE);
+  /* ---------------- selo da loja (store widget) ---------------- */
+  // O Google mostra Top Quality Store, nota da loja ou o selo genérico, conforme a elegibilidade.
+  var widgetOn = false;
+  function startWidget() {
+    var W = CFG.widget; if (!W || widgetOn || !d) return;
+    widgetOn = true;
+    var o = W === true ? {} : W, opts = { merchant_id: MID, position: o.position || 'LEFT_BOTTOM', region: o.region || COUNTRY };
+    ['sideMargin', 'bottomMargin', 'mobileSideMargin', 'mobileBottomMargin'].forEach(function (k) { if (o[k] != null) opts[k] = +o[k]; });
+    function go() {
+      try { w.merchantwidget.start(opts); log('selo da loja', opts); } catch (e) { log('erro no selo', e); }
+    }
+    if (w.merchantwidget && w.merchantwidget.start) { go(); return; }
+    var s = d.getElementById('merchantWidgetScript');
+    if (!s) {
+      s = d.createElement('script'); s.id = 'merchantWidgetScript'; s.defer = true; s.async = true;
+      s.src = 'https://www.gstatic.com/shopping/merchant/merchantwidget.js';
+      (d.head || d.documentElement).appendChild(s);
+    }
+    s.addEventListener('load', go);
+  }
+  startWidget();
+
+  w.cvtMerchantReviews = { version: '1.1.0', show: render };
+  log('pronto | merchant', MID, '| estilo', STYLE, '| selo:', CFG.widget ? 'sim' : 'não');
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

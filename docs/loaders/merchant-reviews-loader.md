@@ -58,3 +58,24 @@ Os campos são lidos do evento ou de `eventModel`.
   ```
   Para repetir o teste, apague o registro do pedido com `localStorage.removeItem('cvt_gcr_tx')`.
 - No Merchant Center: **Crescimento → Avaliações do cliente** (os opt-ins aparecem em até alguns dias).
+
+## Selo da loja (store widget) — v1.1.0
+
+O loader também pode exibir, em todas as páginas, o **selo da loja do Google** (store widget do Merchant Center). O Google escolhe a versão conforme a elegibilidade: Top Quality Store, nota da loja ou selo genérico. Desligado por padrão.
+
+```js
+window.cvtMerchantReviewsConfig = {
+  merchantId: 515366215,
+  widget: true                       // canto inferior esquerdo, região BR
+  // ou: widget: { position: 'RIGHT_BOTTOM', region: 'BR', bottomMargin: 80, mobileBottomMargin: 70 }
+};
+```
+
+| Opção de `widget` | Padrão | Para que serve |
+|---|---|---|
+| `position` | `'LEFT_BOTTOM'` | `LEFT_BOTTOM` ou `RIGHT_BOTTOM`. O padrão é à esquerda porque o botão de WhatsApp costuma ficar à direita |
+| `region` | `defaultCountry` (`'BR'`) | País dos dados de desempenho exibidos |
+| `sideMargin` / `bottomMargin` | do Google | Distância da borda (px) no computador |
+| `mobileSideMargin` / `mobileBottomMargin` | do Google | Distância da borda (px) no celular |
+
+Substitui o código `merchantWidgetScript` do Merchant Center. Se a loja já tiver esse código no GTM ou no tema, retire-o, senão o selo pode aparecer duas vezes. O selo só aparece se a loja tiver dados suficientes no país informado.
