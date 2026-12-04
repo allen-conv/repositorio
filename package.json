@@ -4,9 +4,9 @@
   "private": true,
   "description": "Loaders internos da Convertr para as lojas (servidos via jsDelivr @main)",
   "scripts": {
-    "build": "npm run build:cvt-user-data && npm run build:google-ads && npm run build:meta-ads && npm run build:ga4 && npm run build:merchant-reviews && npm run build:b2b-events && npm run build:openai-ads && npm run build:pinterest-ads",
+    "build": "npm run build:cvt-user-data && npm run build:google-ads && npm run build:meta-ads && npm run build:ga4 && npm run build:merchant-reviews && npm run build:b2b-events && npm run build:openai-ads && npm run build:pinterest-ads && npm run build:tiktok-ads",
     "build:cvt-user-data": "terser src/cvt-user-data/cvt-user-data-loader.js -c -m --comments \"/^!/\" -o cvt-user-data-loader.min.js",
-    "test": "npm run test:cvt-user-data && npm run test:google-ads && npm run test:meta-ads && npm run test:ga4 && npm run test:merchant-reviews && npm run test:b2b-events && npm run test:openai-ads && npm run test:pinterest-ads",
+    "test": "npm run test:cvt-user-data && npm run test:google-ads && npm run test:meta-ads && npm run test:ga4 && npm run test:merchant-reviews && npm run test:b2b-events && npm run test:openai-ads && npm run test:pinterest-ads && npm run test:tiktok-ads",
     "test:cvt-user-data": "node src/cvt-user-data/cvt-user-data.test.js src/cvt-user-data/cvt-user-data-loader.js && node src/cvt-user-data/cvt-user-data.test.js cvt-user-data-loader.min.js",
     "ci": "npm run build && npm test",
     "build:google-ads": "terser src/google-ads/google-ads-loader.js -c -m --comments \"/^!/\" -o google-ads-loader.min.js",
@@ -22,7 +22,9 @@
     "build:openai-ads": "terser src/openai-ads/openai-ads-loader.js -c -m --comments \"/^!/\" -o openai-ads-loader.min.js",
     "test:openai-ads": "node src/openai-ads/openai-ads-loader.test.js src/openai-ads/openai-ads-loader.js && node src/openai-ads/openai-ads-loader.test.js openai-ads-loader.min.js",
     "build:pinterest-ads": "terser src/pinterest-ads/pinterest-ads-loader.js -c -m --comments \"/^!/\" -o pinterest-ads-loader.min.js",
-    "test:pinterest-ads": "node src/pinterest-ads/pinterest-ads-loader.test.js src/pinterest-ads/pinterest-ads-loader.js && node src/pinterest-ads/pinterest-ads-loader.test.js pinterest-ads-loader.min.js"
+    "test:pinterest-ads": "node src/pinterest-ads/pinterest-ads-loader.test.js src/pinterest-ads/pinterest-ads-loader.js && node src/pinterest-ads/pinterest-ads-loader.test.js pinterest-ads-loader.min.js",
+    "build:tiktok-ads": "terser src/tiktok-ads/tiktok-ads-loader.js -c -m --comments \"/^!/\" -o tiktok-ads-loader.min.js",
+    "test:tiktok-ads": "node src/tiktok-ads/tiktok-ads-loader.test.js src/tiktok-ads/tiktok-ads-loader.js && node src/tiktok-ads/tiktok-ads-loader.test.js tiktok-ads-loader.min.js"
   },
   "devDependencies": {
     "jsdom": "^24.1.3",
