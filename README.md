@@ -21,6 +21,7 @@ https://cdn.jsdelivr.net/gh/allen-conv/repositorio@main/<arquivo>
 | `cvt-user-data-loader.min.js` | Captura, padroniza e armazena os dados que o cliente informa (legíveis + SHA-256; localStorage com aceite, sessionStorage sem). Não envia nada. | `window.cvtUDConfig` (opcional) | [cvt-user-data](docs/loaders/cvt-user-data.md) |
 | `ga4-loader.min.js` | Envia os eventos da loja (gtag) para uma propriedade GA4: eventos configuráveis, personalizados com/sem itens, parâmetros extras, `user_id`/user_data via `cvt_ud`. | `window.cvtGa4Config = { measurementId, events }` | [ga4-loader](docs/loaders/ga4-loader.md) |
 | `google-ads-loader.min.js` | Envia os eventos de e-commerce (gtag) para o Google Ads: conversões, remarketing dinâmico e conversões otimizadas via `cvt_ud`. | `window.cvtGadsConfig = { conversionId, conversions }` | [google-ads-loader](docs/loaders/google-ads-loader.md) |
+| `pinterest-ads-loader.min.js` | Eventos da loja para a Tag do Pinterest (pagevisit, addtocart, checkout...), com line_items, Enhanced Match do cvt-user-data e checkout deduplicado. | `window.cvtPinterestConfig = { tagId, events }` | [pinterest-ads-loader](docs/loaders/pinterest-ads-loader.md) |
 | `openai-ads-loader.min.js` | Eventos da loja para o Pixel do OpenAI Ads (anúncios do ChatGPT): padrão e personalizados, valores em centavos, dados do usuário do cvt-user-data. | `window.cvtOpenAIConfig = { pixelId, events }` | [openai-ads-loader](docs/loaders/openai-ads-loader.md) |
 | `b2b-events-loader.min.js` | Eventos extras das lojas B2B (ver preço, início de cadastro, cadastro criado e eventos próprios por clique/API), já enviados ao GA4 e ao Meta. Substitui a pasta "Eventos B2B - Login" do GTM. | `window.cvtB2bConfig = { ga4, metaPixelId, events }` | [b2b-events-loader](docs/loaders/b2b-events-loader.md) |
 | `edrone-loader.min.js` | Integração com a Edrone | `edrone_app_id`, `edrone_store_id`, `edrone_debug` | [edrone](docs/loaders/edrone.md) |
@@ -51,7 +52,8 @@ Lojas e containers que usam os loaders: [docs/lojas.md](docs/lojas.md).
     ├── build-ga4.yml         testa, minifica e publica o ga4-loader
     ├── build-merchant-reviews.yml  testa, minifica e publica o merchant-reviews-loader
     ├── build-b2b-events.yml  testa, minifica e publica o b2b-events-loader
-    └── build-openai-ads.yml  testa, minifica e publica o openai-ads-loader
+    ├── build-openai-ads.yml  testa, minifica e publica o openai-ads-loader
+    └── build-pinterest-ads.yml  testa, minifica e publica o pinterest-ads-loader
 ```
 
 ## Publicação
