@@ -1,5 +1,5 @@
 /*!
- * google-ads-loader v1.1.1 — Convertr / Performance
+ * google-ads-loader v1.2.0 — Convertr / Performance
  * Envia os eventos de e-commerce da loja Convertr para o Google Ads direto pelo gtag,
  * sem tags no GTM:
  *   - conversões (um rótulo por evento: purchase, add_to_cart, begin_checkout, view_item...)
@@ -8,6 +8,9 @@
  *   - deduplicação do purchase por transaction_id (F5 na página de obrigado não reenvia)
  *   - considera SOMENTE os eventos disparados via gtag('event', ...); os mesmos eventos
  *     enviados em dataLayer.push({event: ...}) são ignorados (a Convertr envia os dois)
+ *   - conta AW- já configurada na página (Tag do Google no GTM, GA4 com destino Ads, app):
+ *     não faz outro config nem remarketing (já chegam), só envia as conversões por rótulo
+ *     e o user_data — sem page_view nem remarketing em dobro (useExistingTag)
  *
  * Configuração ANTES do script:
  *   window.cvtGadsConfig = {
@@ -54,21 +57,52 @@
 
   /* ---------------- gtag ---------------- */
   var dl = w[DL_NAME] = w[DL_NAME] || [];
+  function isArgs(e) { return e && typeof e === 'object' && typeof e.length === 'number' && typeof e[0] === 'string'; }
+  // A conta já está configurada na página? (Tag do Google AW no GTM, GA4 com destino Ads, app, script)
+  function existingTag() {
+    if (w.google_tag_manager && w.google_tag_manager[AW]) return true;
+    for (var n = 0; n < dl.length; n++) if (isArgs(dl[n]) && dl[n][0] === 'config' && String(dl[n][1]).toUpperCase() === AW) return true;
+    return false;
+  }
+  var NATIVE = CFG.useExistingTag !== false && existingTag();
+  // Com a conta já configurada, os eventos da loja (view_item, add_to_cart...) já chegam ao Ads:
+  // o remarketing deste loader seria em dobro.
+  if (NATIVE) REMARKETING = false;
+
   if (typeof w.gtag !== 'function') {
     w.gtag = function () { dl.push(arguments); };
     w.gtag('js', new Date());
   }
-  function gtag() { w.gtag.apply(w, arguments); }
-  // carrega o gtag.js com o ID do Ads se ainda não houver gtag.js na página
-  var hasGtagJs = [].some.call(d.scripts || [], function (s) { return /googletagmanager\.com\/gtag\/js/.test(s.src || ''); });
-  if (!hasGtagJs) {
-    var s = d.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + AW;
-    (d.head || d.documentElement).appendChild(s);
+  // O GTM/tema das lojas completa todo comando gtag do dataLayer com items, ecommerce e eventModel.
+  // Nos envios deste loader essas chaves ficam não enumeráveis e somente leitura (a cópia é ignorada);
+  // items é mantido quando o próprio envio tem itens (remarketing).
+  function guard(o) {
+    ['items', 'ecommerce', 'eventModel'].forEach(function (k) {
+      if (k === 'items' && o.items) return;
+      try { if (k === 'items') delete o.items; Object.defineProperty(o, k, { get: function () { return undefined; }, set: function () {}, enumerable: false }); } catch (e) {}
+    });
+    return o;
   }
-  // grupo próprio: os eventos da loja enviados sem send_to (para o GA4) NÃO vão para o Ads,
-  // só o que este loader envia com send_to: 'cvt_gads'. Evita contagem dupla.
-  gtag('config', AW, { groups: GROUP });
-  log('config', AW, '| conversões:', Object.keys(CONV), '| remarketing:', REMARKETING, '| conversões otimizadas:', EC);
+  function gtag() {
+    var a = arguments;
+    if (a[0] === 'event' && a[2] && typeof a[2] === 'object') guard(a[2]);
+    w.gtag.apply(w, a);
+  }
+
+  if (NATIVE) {
+    log('conta', AW, 'já configurada na página: sem novo config nem remarketing; só conversões e user_data');
+  } else {
+    // carrega o gtag.js com o ID do Ads se ainda não houver gtag.js na página
+    var hasGtagJs = [].some.call(d.scripts || [], function (s) { return /googletagmanager\.com\/gtag\/js/.test(s.src || ''); });
+    if (!hasGtagJs) {
+      var s = d.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + AW;
+      (d.head || d.documentElement).appendChild(s);
+    }
+    // grupo próprio: os eventos da loja enviados sem send_to (para o GA4) NÃO vão para o Ads,
+    // só o que este loader envia com send_to: 'cvt_gads'. Evita contagem dupla.
+    gtag('config', AW, { groups: GROUP });
+  }
+  log(NATIVE ? 'modo nativo' : 'config', AW, '| conversões:', Object.keys(CONV), '| remarketing:', REMARKETING, '| conversões otimizadas:', EC);
 
   /* ---------------- conversões otimizadas (cvt_ud) ---------------- */
   var lastUD = '';
@@ -164,7 +198,6 @@
   }
 
   /* ---------------- escuta do dataLayer ---------------- */
-  function isArgs(e) { return e && typeof e === 'object' && typeof e.length === 'number' && typeof e[0] === 'string'; }
   // A Convertr dispara cada evento duas vezes: gtag('event', ...) e dataLayer.push({event: ...}).
   // Considera SOMENTE o do gtag; o push em objeto é ignorado para não contar em dobro.
   function onEntry(e) {
@@ -226,5 +259,5 @@
     }, true);
   })();
 
-  w.cvtGads = { version: '1.1.1', send: handle, syncUserData: syncUserData };
+  w.cvtGads = { version: '1.2.0', send: handle, syncUserData: syncUserData, native: NATIVE };
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

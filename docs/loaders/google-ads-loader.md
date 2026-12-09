@@ -54,6 +54,7 @@ Uma tag HTML personalizado no GTM, com acionador **Initialization - All Pages**:
 | `itemIdField` | `'item_id'` | campo do item que bate com o **ID do feed** no Merchant Center (`item_id`, `item_sku` ou `id`) |
 | `enhancedConversions` | `true` | envia `user_data` a partir do `cvt_ud` |
 | `currency` | `'BRL'` | moeda quando o evento não informar |
+| `useExistingTag` | `true` | Com a conta já configurada na página, não faz outro config nem remarketing (só conversões e user_data) |
 | `debug` | `false` | log `[cvt-gads]` no console |
 
 `initiate_checkout` também é aceito como `begin_checkout`.
@@ -85,3 +86,20 @@ conversions: { whatsapp_pedido: 'RÓTULO_PEDIDO', whatsapp_flutuante: 'RÓTULO_F
 - `selector`: seletor CSS do elemento (vale clicar em qualquer coisa dentro dele).
 - `product: true`: anexa o produto do último `view_item` da plataforma (valor, moeda e itens). Só vale na página de produto (URL terminada em `/p`; troque com `productPath`).
 - `params`: valores fixos enviados junto.
+
+## Conta já configurada na página (modo nativo) — v1.2.0
+
+Antes de configurar a conta, o loader verifica se a mesma `AW-` já está na página: `google_tag_manager['AW-…']` (Tag do Google no GTM, app) ou um `config` dessa conta no dataLayer (GA4 com o Ads como destino, script no tema).
+
+| | Conta ainda não está na página | Conta já configurada (modo nativo) |
+|---|---|---|
+| `gtag('config', AW)` | Sim, com grupo próprio `cvt_gads` | **Não** (evita page_view em dobro) |
+| Remarketing dinâmico | Sim | **Não** (os eventos da loja já chegam ao Ads pela outra configuração) |
+| Conversões por rótulo | Sim | Sim |
+| Conversões otimizadas (`user_data`) | Sim | Sim |
+
+Em todos os envios do loader, as chaves `items`, `ecommerce` e `eventModel` que o GTM acrescenta aos comandos gtag ficam protegidas: a conversão sai só com `send_to`, `value`, `currency` (e `transaction_id` na compra), e o remarketing mantém só os itens dele.
+
+- Para forçar o comportamento antigo (sempre configurar a conta): `useExistingTag: false`.
+- **Ordem de carregamento:** o loader só enxerga a outra configuração se ela já tiver acontecido quando ele carrega. Se a "Tag do Google" AW do GTM disparar depois dele, os dois configuram a conta. O ideal continua sendo pausar as tags que o loader substitui.
+- Com `debug: true`, o console mostra `[cvt-gads] conta AW-… já configurada na página` quando o modo nativo está ativo.

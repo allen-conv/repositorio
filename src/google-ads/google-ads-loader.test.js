@@ -124,5 +124,36 @@ const payload = extra => Object.assign({ items: [item], value: 359.9, currency: 
   assert.strictEqual(c.length, 1); assert.strictEqual(c[0][2].send_to, 'AW-18389955176/bFl4CNOH1eEcEOjkgcFE');
   }
 
+  /* conta já configurada na página (modo nativo) */
+  {
+  const mutate = w => { const op = w.dataLayer.push; w.dataLayer.push = function (a) { if (a && a[0] === 'event' && a[2]) { a[2].items = a[2].items || [{ item_id: 'velho' }]; a[2].ecommerce = { items: a[2].items }; a[2].eventModel = {}; } return op.apply(this, arguments); }; };
+  // 1) config da AW no dataLayer (GA4 com destino Ads, script)
+  let w = boot(CFG, w => { w.gtag('config', 'AW-755098170'); mutate(w); });
+  assert.strictEqual(w.cvtGads.native, true);
+  assert.strictEqual(sent(w).filter(e => e[0] === 'config').length, 1, 'sem novo config (só o que já existia)');
+  w.gtag('event', 'view_item', payload());
+  w.gtag('event', 'add_to_cart', payload());
+  assert.strictEqual(rmk(w, 'view_item').length + rmk(w, 'add_to_cart').length, 0, 'sem remarketing em dobro');
+  const c = conv(w);
+  assert.strictEqual(c.length, 2);
+  assert.strictEqual(JSON.stringify(Object.keys(c[1][2])), JSON.stringify(['send_to', 'value', 'currency']), 'conversão sem items/ecommerce/eventModel do GTM');
+  assert.strictEqual(c[1][2].value, 359.9);
+  // 2) Tag do Google AW pelo GTM (google_tag_manager)
+  w = boot(CFG, w => { w.google_tag_manager = { 'AW-755098170': {} }; });
+  assert.strictEqual(w.cvtGads.native, true);
+  assert.strictEqual(sent(w).filter(e => e[0] === 'config').length, 0);
+  // 3) useExistingTag: false força o comportamento antigo
+  w = boot(Object.assign({ useExistingTag: false }, CFG), w => { w.gtag('config', 'AW-755098170'); });
+  assert.strictEqual(w.cvtGads.native, false);
+  assert.ok(sent(w).some(e => e[0] === 'config' && e[2] && e[2].groups === 'cvt_gads'));
+  // 4) modo normal: remarketing mantém os itens dele, conversão sai limpa mesmo com o GTM mutando
+  w = boot(CFG, mutate);
+  assert.strictEqual(w.cvtGads.native, false);
+  w.gtag('event', 'add_to_cart', payload());
+  const r = rmk(w, 'add_to_cart')[0][2];
+  assert.strictEqual(r.items[0].id, '712277'); assert.strictEqual(r.ecommerce, undefined);
+  assert.strictEqual(conv(w)[0][2].items, undefined);
+  }
+
   console.log('ALL TESTS PASSED:', file.split('/').pop());
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
