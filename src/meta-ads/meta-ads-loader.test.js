@@ -11,7 +11,14 @@ function boot(cfg, before) {
   w.dataLayer = [];
   w.gtag = function () { w.dataLayer.push(arguments); };
   w.calls = [];
-  w.fbq = function () { w.calls.push([].slice.call(arguments)); };   // pixel já presente (stub)
+  w.raw = [];
+  // pixel já presente (stub). trackSingle/trackSingleCustom são normalizados para track/trackCustom
+  // nos testes antigos; w.raw guarda a chamada original
+  w.fbq = function () {
+    const a = [].slice.call(arguments); w.raw.push(a);
+    if (a[0] === 'trackSingle' || a[0] === 'trackSingleCustom') w.calls.push([a[0] === 'trackSingle' ? 'track' : 'trackCustom'].concat(a.slice(2)));
+    else w.calls.push(a);
+  };
   if (before) before(w);
   w.cvtMetaConfig = cfg;
   w.eval(code);
@@ -152,6 +159,31 @@ const gtagPayload = (items, extra) => Object.assign({ items, value: 359.9, curre
   clk(w, 'flt');
   t = last(w); assert.strictEqual(t[0], 'trackCustom'); assert.strictEqual(t[1], 'CliqueWhatsApp');
   assert.strictEqual(tracks(w).length, before + 2);
+  }
+
+  /* pixel só para o pixel configurado (trackSingle) e PageView sem duplicar */
+  {
+  let w = boot({ pixelId: '1234567890', events: { add_to_cart: 'AddToCart', login: { name: 'LoginCliente', items: false } } });
+  assert.strictEqual(w.cvtMeta.pixelJaNaPagina, false);
+  assert.ok(w.raw.some(c => c[0] === 'trackSingle' && c[1] === '1234567890' && c[2] === 'PageView'), 'PageView só para este pixel');
+  w.gtag('event', 'add_to_cart', gtagPayload([cartItem]));
+  w.gtag('event', 'login', {});
+  const r = w.raw.filter(c => /^trackSingle/.test(c[0]) && c[2] !== 'PageView');
+  assert.strictEqual(J(r.map(c => c[0] + ':' + c[1] + ':' + c[2])), J(['trackSingle:1234567890:AddToCart', 'trackSingleCustom:1234567890:LoginCliente']));
+  assert.ok(!w.raw.some(c => c[0] === 'track' || c[0] === 'trackCustom'), 'nada de track para todos os pixels');
+  // pixel já iniciado por outra fonte (fila do snippet ou getState)
+  w = boot({ pixelId: '1234567890' }, w => { w.fbq.queue = [['init', '1234567890']]; });
+  assert.strictEqual(w.cvtMeta.pixelJaNaPagina, true);
+  assert.ok(!w.raw.some(c => c[2] === 'PageView' || c[1] === 'PageView'), 'PageView não reenviado');
+  w = boot({ pixelId: '1234567890' }, w => { w.fbq.getState = () => ({ pixels: [{ id: '1234567890' }, { id: '999' }] }); });
+  assert.strictEqual(w.cvtMeta.pixelJaNaPagina, true);
+  assert.ok(!w.raw.some(c => c[2] === 'PageView'));
+  // outro pixel na página não conta como "já iniciado"
+  w = boot({ pixelId: '1234567890' }, w => { w.fbq.getState = () => ({ pixels: [{ id: '999' }] }); });
+  assert.ok(w.raw.some(c => c[2] === 'PageView'));
+  // pageView: 'always' força; singlePixel: false volta ao track
+  w = boot({ pixelId: '1234567890', pageView: 'always', singlePixel: false }, w => { w.fbq.queue = [['init', '1234567890']]; });
+  assert.ok(w.raw.some(c => c[0] === 'track' && c[1] === 'PageView'));
   }
 
   console.log('ALL TESTS PASSED:', file.split('/').pop());

@@ -1,11 +1,13 @@
 /*!
- * meta-ads-loader v1.2.0 — Convertr / Performance
+ * meta-ads-loader v1.3.0 — Convertr / Performance
  * Envia os eventos de e-commerce da loja Convertr para o Meta Pixel, configurando por loja
  * quais eventos vão, com qual nome e se levam os itens.
  *
  *   - considera SOMENTE os eventos disparados via gtag('event', ...); os mesmos eventos
  *     enviados em dataLayer.push({event: ...}) são ignorados (a Convertr envia os dois)
- *   - eventos padrão do Meta via fbq('track'); qualquer outro nome via fbq('trackCustom')
+ *   - eventos padrão do Meta via fbq('trackSingle'); qualquer outro nome via fbq('trackSingleCustom'),
+ *     só para o pixel configurado, mesmo que a página tenha outros pixels (singlePixel)
+ *   - pixel já iniciado por outra fonte (tag base no GTM, app, tema): não envia outro PageView
  *   - IDs conforme o catálogo do Meta (feedVariants):
  *       true  (catálogo com um item por variação): carrinho/checkout/compra -> content_type 'product' com o
  *             ID da variação; página de produto, listas e desejos -> 'product_group' com o ID do produto pai
@@ -27,7 +29,9 @@
  *       sign_up: { name: 'CompleteRegistration', items: false }        // sem itens
  *     },
  *     feedVariants: true,   // o catálogo do Meta tem um item por variação (tamanho/cor)?
- *     pageView: true, debug: false
+ *     pageView: true,       // true: só se o pixel ainda não estava na página | 'always' | false
+ *     singlePixel: true,    // envia só para este pixel (trackSingle)
+ *     debug: false
  *   };
  *   Formato completo de um evento: { name, items: true|false }
  */
@@ -70,6 +74,17 @@
   }
 
   /* ---------------- pixel ---------------- */
+  // O pixel já foi iniciado na página por outra fonte? (tag base no GTM, app da plataforma, tema)
+  function existingPixel() {
+    var f = w.fbq; if (!f) return false;
+    try { var ps = (f.getState && f.getState().pixels) || []; for (var a = 0; a < ps.length; a++) if (String(ps[a].id) === PIXEL) return true; } catch (e) {}
+    try { if (f.instance && f.instance.pixelsByID && f.instance.pixelsByID[PIXEL]) return true; } catch (e) {}
+    var q = f.queue || []; // init ainda na fila (antes do fbevents.js carregar)
+    for (var b = 0; b < q.length; b++) if (q[b] && q[b][0] === 'init' && String(q[b][1]) === PIXEL) return true;
+    return false;
+  }
+  var EXISTING = existingPixel();
+  var SINGLE = CFG.singlePixel !== false;
   if (!w.fbq) {
     !function (f, b, e, v, n, t, s) {
       if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
@@ -184,8 +199,10 @@
 
     refreshMatching();
     var eid = USE_EVENT_ID ? str(p.event_id || em.event_id || p.eventId || em.eventId) : null;
-    var method = cfg.custom ? 'trackCustom' : 'track';
-    if (eid) fbq(method, cfg.name, data, { eventID: eid }); else fbq(method, cfg.name, data);
+    var method = SINGLE ? (cfg.custom ? 'trackSingleCustom' : 'trackSingle') : (cfg.custom ? 'trackCustom' : 'track');
+    var args = SINGLE ? [method, PIXEL, cfg.name, data] : [method, cfg.name, data];
+    if (eid) args.push({ eventID: eid });
+    fbq.apply(null, args);
     log(method, cfg.name, data, eid ? { eventID: eid } : '(sem event_id)');
     if (tx) markTx(tx);
   }
@@ -202,7 +219,10 @@
   }
 
   init();
-  if (CFG.pageView !== false) { fbq('track', 'PageView'); log('track PageView'); }
+  // PageView: não reenvia se o pixel já estava na página (a outra fonte já mandou)
+  if (CFG.pageView === false) log('PageView desligado');
+  else if (EXISTING && CFG.pageView !== 'always') log('pixel', PIXEL, 'já estava na página: PageView não reenviado');
+  else { if (SINGLE) fbq('trackSingle', PIXEL, 'PageView'); else fbq('track', 'PageView'); log('PageView'); }
 
   var dl = w[DL_NAME] = w[DL_NAME] || [];
   for (var i = 0; i < dl.length; i++) onEntry(dl[i]);
@@ -252,6 +272,6 @@
     }, true);
   })();
 
-  w.cvtMeta = { version: '1.2.0', send: handle, events: EVENTS, refreshMatching: refreshMatching };
+  w.cvtMeta = { version: '1.3.0', send: handle, events: EVENTS, refreshMatching: refreshMatching, pixelJaNaPagina: EXISTING };
   log('pronto | catálogo ' + (FEED_VARIANTS ? 'com' : 'sem') + ' variações | eventos:', Object.keys(EVENTS).map(function (k) { return k + '→' + EVENTS[k].name + (EVENTS[k].custom ? ' (custom)' : '') + (EVENTS[k].items ? ' [itens: ' + (EVENTS[k].variant ? 'variação' : 'produto pai') + ']' : ' [sem itens]'); }));
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

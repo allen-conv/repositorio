@@ -2,7 +2,7 @@
 
 Envia os eventos de e-commerce das lojas Convertr para o **Meta Pixel**. Cada loja configura quais eventos vão, com que nome e se levam os itens, e diz se o catálogo do Meta tem variações. É o substituto planejado do `meta-pixel-loader.js`: depois de validado, ele passa a ser o loader do Meta.
 
-- **Eventos padrão** do Meta (`ViewContent`, `AddToCart`, `InitiateCheckout`, `AddPaymentInfo`, `Purchase`, `Lead`, `CompleteRegistration`…) saem via `fbq('track')`. **Qualquer outro nome** sai via `fbq('trackCustom')`.
+- **Eventos padrão** do Meta (`ViewContent`, `AddToCart`, `InitiateCheckout`, `AddPaymentInfo`, `Purchase`, `Lead`, `CompleteRegistration`…) saem via `fbq('trackSingle')`. **Qualquer outro nome** sai via `fbq('trackSingleCustom')`. Desde a v1.3.0 os eventos vão **só para o pixel configurado**, mesmo que a página tenha outros pixels.
 - **Eventos personalizados** podem ir com ou sem a lista de itens (`items: true | false`).
 - **IDs conforme o catálogo** (`feedVariants`): com variações, carrinho/checkout/compra levam o ID da **variação** e página de produto/listas levam o **produto pai** como grupo; sem variações, tudo leva o ID do **produto pai**.
 - **Advanced Matching:** usa os dados do [cvt-user-data](cvt-user-data.md) (`cvt_ud`), em hash SHA-256, e atualiza quando eles mudam. Não usa CPF.
@@ -79,7 +79,8 @@ Um evento que não está na lista não é enviado.
 |---|---|---|
 | `pixelId` | — (obrigatório) | ID do pixel |
 | `feedVariants` | `true` | o catálogo do Meta tem um item por variação? `false` = um item por produto (envia sempre o ID do produto pai) |
-| `pageView` | `true` | dispara `PageView` ao carregar |
+| `pageView` | `true` | dispara `PageView` ao carregar, **só se o pixel ainda não estava na página**. `'always'` força; `false` desliga |
+| `singlePixel` | `true` | envia só para este pixel (`trackSingle`). `false` volta ao `track` (todos os pixels da página) |
 | `advancedMatching` | `true` | usa o `cvt_ud` no `fbq('init')` |
 | `eventId` | `true` | envia o `event_id` da plataforma como `eventID` |
 | `skipOpenbridge` | `false` | `fbq('skipOpenbridge', pixelId)` |
@@ -87,7 +88,7 @@ Um evento que não está na lista não é enviado.
 | `debug` | `false` | log `[cvt-meta]` no console |
 
 ## Teste
-- Com `debug: true`, o console mostra o resumo dos eventos configurados e cada envio, por exemplo `[cvt-meta] track AddToCart {...}` ou `[cvt-meta] trackCustom AddShippingInfo {...}`.
+- Com `debug: true`, o console mostra o resumo dos eventos configurados e cada envio, por exemplo `[cvt-meta] trackSingle AddToCart {...}` ou `[cvt-meta] trackSingleCustom AddShippingInfo {...}`.
 - Meta Pixel Helper e Gerenciador de Eventos → Testar eventos: confira `content_type`, `content_ids` e os parâmetros de Advanced Matching.
 - Roteiro: produto (`ViewContent` com `product_group`) → carrinho (`AddToCart` com a variação) → checkout identificado (`InitiateCheckout`) → frete → pagamento → compra → F5 na página de obrigado (não pode reenviar).
 
@@ -112,3 +113,13 @@ events: { whatsapp_pedido: 'Contact', whatsapp_flutuante: { name: 'Contact', ite
 - `selector`: seletor CSS do elemento (vale clicar em qualquer coisa dentro dele).
 - `product: true`: anexa o produto do último `view_item` da plataforma (valor, moeda e itens). Só vale na página de produto (URL terminada em `/p`; troque com `productPath`).
 - `params`: valores fixos enviados junto.
+
+## Pixel já na página (v1.3.0)
+
+- O `fbevents.js` só é carregado se ainda não existir `window.fbq`.
+- Antes do `init`, o loader verifica se **este pixel** já foi iniciado por outra fonte (tag base do Meta no GTM, app da plataforma, código no tema): pela lista de pixels do `fbq` (`getState`/`instance`) ou por um `init` na fila do snippet.
+  - Já iniciado: **não envia outro `PageView`** (a outra fonte já mandou). O `init` do loader só atualiza o Advanced Matching, sem gerar evento.
+  - Não iniciado: envia o `PageView` normalmente.
+- Os eventos vão com `trackSingle`/`trackSingleCustom`, **só para este pixel**: um pixel de outra conta na página não recebe os eventos do loader.
+- Os eventos de e-commerce só duplicam se outra tag mandar **os mesmos eventos para o mesmo pixel**: pause as tags do Meta no GTM e confira se o app `fbapi` não envia pelo navegador.
+- O loader só enxerga a outra fonte se ela já tiver rodado quando ele carrega.
