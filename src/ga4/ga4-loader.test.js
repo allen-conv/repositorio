@@ -199,5 +199,13 @@ const pl = (items, extra) => Object.assign({ items, value: 359.9, currency: 'BRL
   assert.strictEqual(mine[1][1], 'clique_whatsapp');
   }
 
+  /* 16. parâmetros de origem de tráfego nunca vão ao GA4 */
+  {
+  const w = boot({ measurementId: 'G-TESTE12345', events: { login: { name: 'login', items: false, params: ['source'], extra: { medium: 'x', method: 'site' } } } });
+  w.gtag('event', 'login', { source: 'home' });
+  const e = sent(w).slice(-1)[0];
+  assert.strictEqual(e[1], 'login'); assert.ok(!('source' in e[2]) && !('medium' in e[2])); assert.strictEqual(e[2].method, 'site');
+  }
+
   console.log('ALL TESTS PASSED:', file.split('/').pop());
 })().catch(e => { console.error('FAIL', e.message, e.stack.split('\n')[1]); process.exit(1); });

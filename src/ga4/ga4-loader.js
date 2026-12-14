@@ -1,5 +1,5 @@
 /*!
- * ga4-loader v1.2.0 — Convertr / Performance
+ * ga4-loader v1.2.1 — Convertr / Performance
  * Envia os eventos da loja Convertr para uma propriedade do GA4, configurando por loja quais
  * eventos vão, com que nome, se levam os itens e quais parâmetros extras.
  *
@@ -193,6 +193,8 @@
   function txSent(tx) { try { return JSON.parse(w.localStorage.getItem(TX_KEY) || '[]').indexOf(tx) > -1; } catch (e) { return false; } }
   function markTx(tx) { try { var l = JSON.parse(w.localStorage.getItem(TX_KEY) || '[]'); l.push(tx); w.localStorage.setItem(TX_KEY, JSON.stringify(l.slice(-50))); } catch (e) {} }
 
+  // Parâmetros de origem de tráfego/campanha do GA4 e do Google (e utm_*, gclid etc.)
+  var RESERVED = /^(source|medium|campaign|term|content|campaign_\w+|utm_\w+|gclid|dclid|gbraid|wbraid|srsltid|_gl)$/i;
   function handle(storeEvent, p, fromGtag) {
     var cfg = EVENTS[storeEvent]; if (!cfg) return;
     p = p || {};
@@ -217,6 +219,8 @@
       if (v != null && v !== '' && typeof v !== 'object') data[f] = (f === 'shipping' || f === 'tax') ? num(v) : v;
     });
     if (cfg.extra) for (var x in cfg.extra) if (cfg.extra.hasOwnProperty(x)) data[x] = cfg.extra[x];
+    // nomes que o GA4 trata como origem de tráfego/campanha sobrescrevem a origem da sessão: nunca enviar
+    for (var rk in data) if (data.hasOwnProperty(rk) && RESERVED.test(rk)) { log('parâmetro reservado ignorado:', rk); delete data[rk]; }
 
     if (cfg.items) {
       var items = itemsOf(p);
@@ -314,5 +318,5 @@
     }, true);
   })();
 
-  w.cvtGa4 = { version: '1.2.0', send: handle, events: EVENTS, dataLayer: ODL, native: MAIN };
+  w.cvtGa4 = { version: '1.2.1', send: handle, events: EVENTS, dataLayer: ODL, native: MAIN };
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);

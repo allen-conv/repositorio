@@ -42,7 +42,7 @@ const CFG = { ga4: 'G-ABC1234', metaPixelId: '111222333' };
   let ga = gaEvents(w);
   assert.strictEqual(JSON.stringify(ga.map(e => e.name)), JSON.stringify(['b_ver_preco']));
   assert.strictEqual(ga[0].p.send_to, 'G-ABC1234');
-  assert.strictEqual(ga[0].p.trigger, 'ver_preco'); assert.strictEqual(ga[0].p.source, 'home');
+  assert.strictEqual(ga[0].p.trigger, 'ver_preco'); assert.strictEqual(ga[0].p.cvt_page_type, 'home');
   let cfgCall = (w.cvtB2bDataLayer).filter(a => a[0] === 'config')[0];
   assert.strictEqual(cfgCall[2].send_page_view, false, 'instância própria sem page_view');
   let me = metaEvents(w);
@@ -84,7 +84,7 @@ const CFG = { ga4: 'G-ABC1234', metaPixelId: '111222333' };
   x.dispatchEvent(new w.Event('load'));
   await tick();
   ga = gaEvents(w);
-  assert.strictEqual(ga.length, 1); assert.strictEqual(ga[0].name, 'b_registrar_pt2'); assert.strictEqual(ga[0].p.source, 'product');
+  assert.strictEqual(ga.length, 1); assert.strictEqual(ga[0].name, 'b_registrar_pt2'); assert.strictEqual(ga[0].p.cvt_page_type, 'product');
 
   /* 5. rota /login (direta e por pushState) */
   w = boot(CFG, { url: 'https://loja.com.br/login' });
@@ -179,6 +179,16 @@ const CFG = { ga4: 'G-ABC1234', metaPixelId: '111222333' };
   assert.strictEqual(gaEvents(w).length, 1);
   assert.ok(!w.dataLayer.some(a => a && a[0] === 'event' && a[1] === 'conversion'), 'sem conversion com rótulo "."');
 
+  /* 14. nunca envia parâmetros de origem de tráfego (source, medium, utm_*...), nem via params/extra */
+  w = boot({ ga4: 'G-ABC1234', metaPixelId: '111222333', events: { ver_preco: { ga4: 'b_ver_preco', meta: 'VerPreco', extra: { medium: 'x', campanha_ok: 1 } }, wa: { ga4: 'clique_wa' } },
+    clicks: [{ selector: '.cta-whats', event: 'wa', params: { source: 'botao', utm_source: 'y', local: 'pdp' } }] });
+  click(w, 'vp'); openPopup(w); await tick();
+  click(w, 'wa'); await tick();
+  ga = gaEvents(w);
+  ga.forEach(e => ['source', 'medium', 'campaign', 'utm_source'].forEach(k => assert.ok(!(k in e.p), k + ' não pode ir ao GA4')));
+  assert.strictEqual(ga[0].p.campanha_ok, 1); assert.strictEqual(ga[1].p.local, 'pdp'); assert.strictEqual(ga[1].p.cvt_page_type, 'home');
+  assert.ok(!('source' in metaEvents(w)[0][3]), 'nem ao Meta');
+
   /* 11. G- já carregado na página (nativo): envia pelo dataLayer principal, sem items/ecommerce/eventModel */
   w = boot(CFG, { before: w => { w.google_tag_manager = { 'G-ABC1234': {} };
     const op = w.dataLayer.push; // simula o GTM/tema que completa os comandos gtag
@@ -189,9 +199,9 @@ const CFG = { ga4: 'G-ABC1234', metaPixelId: '111222333' };
   ga = gaEvents(w, 'dataLayer');
   assert.strictEqual(ga.length, 1); assert.strictEqual(ga[0].name, 'b_ver_preco');
   assert.strictEqual(Object.prototype.toString.call(w.dataLayer.filter(a => a && a[0] === 'event')[0]), '[object Arguments]', 'comando gtag como Arguments');
-  assert.strictEqual(JSON.stringify(Object.keys(ga[0].p)), JSON.stringify(['send_to', 'trigger', 'source']));
+  assert.strictEqual(JSON.stringify(Object.keys(ga[0].p)), JSON.stringify(['send_to', 'trigger', 'cvt_page_type']));
   assert.strictEqual(ga[0].p.items, undefined);
-  assert.strictEqual(ga[0].p.source, 'home', 'source = página do clique, não /login');
+  assert.strictEqual(ga[0].p.cvt_page_type, 'home', 'cvt_page_type = página do clique, não /login');
 
   console.log('b2b-events-loader: todos os testes passaram (' + file + ')');
   process.exit(0);

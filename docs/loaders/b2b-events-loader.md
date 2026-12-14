@@ -15,14 +15,16 @@ Substitui a pasta **"Eventos B2B - Login"** do GTM (exemplo: Sol Jeans B2B, `GTM
 
 | Evento | Quando | Parâmetros |
 | --- | --- | --- |
-| `begin_login` | Abriu o pop-up de cadastro/login ou entrou em `/login` | `trigger`, `source` |
-| `ver_preco` | O mesmo, quando a origem foi o botão "ver preço" | `trigger`, `source` |
-| `login_start` | Informou o e-mail/CNPJ (resposta da API `check_exists`). Uma vez a cada abertura do pop-up | `source` |
-| `sign_up` | Cadastro criado (`POST api/customer/customers` com sucesso) | `source` |
+| `begin_login` | Abriu o pop-up de cadastro/login ou entrou em `/login` | `trigger`, `cvt_page_type` |
+| `ver_preco` | O mesmo, quando a origem foi o botão "ver preço" | `trigger`, `cvt_page_type` |
+| `login_start` | Informou o e-mail/CNPJ (resposta da API `check_exists`). Uma vez a cada abertura do pop-up | `cvt_page_type` |
+| `sign_up` | Cadastro criado (`POST api/customer/customers` com sucesso) | `cvt_page_type` |
 | eventos próprios | Clique num seletor (`clicks`) ou chamada de API (`api`) | os que você definir |
 
 - `trigger`: `ver_preco`, `header_criar_conta`, `vitrine` ou `unknown`.
-- `source`: `home`, `product` (URL terminada em `/p`), `category` (`/c`) ou o caminho da página.
+- `cvt_page_type`: `home`, `product` (URL terminada em `/p`), `category` (`/c`) ou o caminho da página.
+
+> **v1.3.0:** até a v1.2 esse parâmetro se chamava `source`. No GA4, `source` (assim como `medium`, `campaign`, `utm_*`) é tratado como **origem de tráfego** e sobrescrevia a origem/mídia da sessão (ex.: sessões do Google Ads aparecendo como origem "home"). Agora o loader nunca envia parâmetros de origem/campanha, nem se vierem em `params` ou `extra`. Os dados que já entraram com a origem errada não são corrigidos no GA4.
 - Chamadas de API com erro (4xx/5xx) não contam.
 
 ## Instalação
@@ -55,8 +57,8 @@ Sem `events`, o loader usa exatamente esse mapeamento, que reproduz os nomes de 
 | `ga4` | — | G- que recebe os eventos. Sem ele, nada vai para o GA4 |
 | `metaPixelId` | — | Pixel que recebe os eventos. Sem ele, nada vai para o Meta |
 | `events` | mapeamento acima | Evento detectado → `{ ga4: 'nome', meta: 'Nome', extra: {...} }`. `false` ou ausente = não envia para aquele destino |
-| `params` | `true` | Envia `trigger` e `source` junto |
-| `dataLayer` | `false` | Também faz `dataLayer.push({event, trigger, source})`, para usar no GTM durante a transição |
+| `params` | `true` | Envia `trigger` e `cvt_page_type` junto |
+| `dataLayer` | `false` | Também faz `dataLayer.push({event, trigger, cvt_page_type})`, para usar no GTM durante a transição |
 | `clicks` | `[]` | Eventos por clique: `[{ selector: '.btn-whats', event: 'whatsapp', params: { local: 'pdp' }, product: true }]`. `product: true` anexa o produto do último `view_item` (só na página de produto, URL terminada em `/p`): `items`/`value`/`currency` no GA4, `content_ids`/`value` no Meta, `value` no Google Ads |
 | `gads` | — | Conta do Google Ads (`AW-123456789`). Em `events`, `gads: 'RÓTULO'` envia `conversion` com `send_to: 'AW-…/RÓTULO'`. Se a conta não estiver na página (google-ads-loader ou tag do Google), o loader carrega |
 | `api` | `[]` | Eventos por chamada de API: `[{ url: 'api/...', method: 'POST', event: 'nome', once: true }]` |
@@ -73,7 +75,7 @@ Nomes da lista de eventos padrão do Meta (`CompleteRegistration`, `Lead`, `Cont
   1. se o [ga4-loader](ga4-loader.md) estiver na página com o **mesmo G-**, usa a instância dele;
   2. se o G- **já estiver carregado na página** (GA4 nativo da plataforma ou do GTM, que é o caso mais comum), envia pelo `gtag` principal com `send_to`. O Google aceita só uma instância por ID, então uma instância própria com o mesmo G- seria ignorada. As chaves `items`, `ecommerce` e `eventModel`, que o GTM/tema da Convertr acrescenta a todo comando gtag, ficam protegidas e não chegam ao GA4;
   3. senão, cria uma instância própria do gtag (dataLayer `cvtB2bDataLayer`), sem `page_view`, com o Consent Mode da loja espelhado.
-- O `source` é a página **onde o clique aconteceu** (ex.: `home`), mesmo quando o botão leva para `/login`.
+- O `cvt_page_type` é a página **onde o clique aconteceu** (ex.: `home`), mesmo quando o botão leva para `/login`.
 - **Meta:** se o [meta-ads-loader](meta-ads-loader.md) estiver na página com o mesmo pixel, só envia os eventos. Senão, carrega o pixel e faz o `init` (com Advanced Matching do [cvt-user-data](cvt-user-data.md)), **sem `PageView`**.
 
 ## Testar
@@ -89,7 +91,7 @@ Para disparar um evento manualmente: `cvtB2b.fire('sign_up', { teste: 1 })`.
 ## Cuidados
 
 - **Seletores do tema:** a detecção do clique e do pop-up depende das classes do tema B2B (`register__show-price-btn-default`, `go__create-account`, `.overlay.visible` + `.big-wrapper`). Se a loja usar outro tema, ajuste `selectors`.
-- No GA4, para ver `trigger` e `source` nos relatórios, crie as dimensões personalizadas (escopo de evento).
+- No GA4, para ver `trigger` e `cvt_page_type` nos relatórios, crie as dimensões personalizadas (escopo de evento).
 
 ## Exemplo: cliques de WhatsApp (Vivi Macedo)
 

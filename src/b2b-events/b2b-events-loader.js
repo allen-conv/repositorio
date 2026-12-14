@@ -1,18 +1,20 @@
 /*!
- * b2b-events-loader v1.2.1 — Convertr / Performance
+ * b2b-events-loader v1.3.0 — Convertr / Performance
  * Eventos extras das lojas Convertr (cadastro B2B, cliques em botões...), já enviados para o GA4, o Meta e
  * conversões do Google Ads.
  * Substitui a pasta "Eventos B2B - Login" do GTM (tag "Eventos Datalayer - login" + tags GA4 b_*).
  *
  * Eventos detectados:
- *   begin_login  abriu o pop-up de cadastro/login ou foi para /login     params: trigger, source
- *   ver_preco    o mesmo, quando a origem foi o botão "ver preço"          params: trigger, source
- *   login_start  informou o e-mail/CNPJ (API check_exists), 1x por ciclo   params: source
- *   sign_up      cadastro criado (POST api/customer/customers)            params: source
+ *   begin_login  abriu o pop-up de cadastro/login ou foi para /login     params: trigger, cvt_page_type
+ *   ver_preco    o mesmo, quando a origem foi o botão "ver preço"          params: trigger, cvt_page_type
+ *   login_start  informou o e-mail/CNPJ (API check_exists), 1x por ciclo   params: cvt_page_type
+ *   sign_up      cadastro criado (POST api/customer/customers)            params: cvt_page_type
  *   + eventos próprios por clique (clicks) ou por chamada de API (api)
  *
  *   trigger: ver_preco | header_criar_conta | vitrine | unknown
- *   source:  home | product | category | caminho da página
+ *   cvt_page_type: home | product | category | caminho da página onde a ação começou
+ *   (até a v1.2 se chamava 'source', que no GA4 é parâmetro de ORIGEM DE TRÁFEGO e sobrescrevia a
+ *   origem/mídia da sessão. Parâmetros reservados de origem nunca são enviados: ver RESERVED)
  *
  * Configuração ANTES do script:
  *   window.cvtB2bConfig = {
@@ -25,7 +27,7 @@
  *       sign_up:     { ga4: 'b_registrar_pt2', meta: 'CompleteRegistration' }
  *     },
  *     clicks: [{ selector: 'a.btn-wpp', event: 'whatsapp_pedido', product: true }], // product: anexa o produto da PDP
- *     params: true,      // envia trigger e source junto
+ *     params: true,      // envia trigger e cvt_page_type junto
  *     dataLayer: false,  // true: também faz dataLayer.push({event: ...}) (transição com o GTM)
  *     debug: false
  *   };
@@ -193,7 +195,9 @@
   }
 
   /* ---------------- envio ---------------- */
-  function source() {
+  // Parâmetros de origem de tráfego/campanha do GA4 e do Google (e utm_*, gclid etc.): nunca enviados
+  var RESERVED = /^(source|medium|campaign|term|content|campaign_\w+|utm_\w+|gclid|dclid|gbraid|wbraid|srsltid|_gl)$/i;
+  function pageType() {
     var p = w.location.pathname;
     if (p === '/' || p === '') return 'home';
     if (/\/p$/.test(p)) return 'product';
@@ -203,13 +207,15 @@
 
   function fire(name, params, prod) {
     params = params || {};
-    if (!('source' in params)) params.source = source();
+    if (!('cvt_page_type' in params)) params.cvt_page_type = pageType();
+    // nomes que o GA4/Google tratam como origem de tráfego ou campanha: nunca enviar (sobrescrevem a sessão)
+    for (var rk in params) if (params.hasOwnProperty(rk) && RESERVED.test(rk)) { log('parâmetro reservado ignorado:', rk); delete params[rk]; }
     if (CFG.dataLayer) { var o = { event: name }; for (var k in params) o[k] = params[k]; dl.push(o); }
     var cfg = EVENTS[name];
     if (!cfg) { log(name, '(detectado, não configurado)', params); return; }
     var data = {};
     if (SEND_PARAMS) for (var p in params) if (params.hasOwnProperty(p) && params[p] != null) data[p] = params[p];
-    if (cfg.extra) for (var x in cfg.extra) if (cfg.extra.hasOwnProperty(x)) data[x] = cfg.extra[x];
+    if (cfg.extra) for (var x in cfg.extra) if (cfg.extra.hasOwnProperty(x)) { if (RESERVED.test(x)) log('parâmetro reservado ignorado:', x); else data[x] = cfg.extra[x]; }
 
     if (MID && cfg.ga4) {
       var gd = { send_to: MID }; for (var a in data) gd[a] = data[a];
@@ -250,7 +256,7 @@
       else if (matches(el, SEL.vitrine)) t = 'vitrine';
       el = el.parentElement;
     }
-    if (t) { lastTrigger = t; lastSource = source(); } // guarda a página de origem do clique
+    if (t) { lastTrigger = t; lastSource = pageType(); } // guarda a página de origem do clique
     // cliques personalizados
     (CFG.clicks || []).forEach(function (c) {
       var t = ev.target;
@@ -260,9 +266,9 @@
 
   function beginLogin() {
     loginStartFired = false;
-    var t = lastTrigger, src = lastSource || source(); lastTrigger = 'unknown'; lastSource = null;
-    fire('begin_login', { trigger: t, source: src });
-    if (t === 'ver_preco') fire('ver_preco', { trigger: t, source: src });
+    var t = lastTrigger, src = lastSource || pageType(); lastTrigger = 'unknown'; lastSource = null;
+    fire('begin_login', { trigger: t, cvt_page_type: src });
+    if (t === 'ver_preco') fire('ver_preco', { trigger: t, cvt_page_type: src });
   }
 
   function popupVisible() {
@@ -332,6 +338,6 @@
     };
   }
 
-  w.cvtB2b = { version: '1.2.1', fire: fire, events: EVENTS };
+  w.cvtB2b = { version: '1.3.0', fire: fire, events: EVENTS };
   log('pronto | GA4:', MID || '—', '| Meta:', PIXEL || '—', '| Google Ads:', AW || '—', '| eventos:', Object.keys(EVENTS).map(function (k) { return k + '→' + (EVENTS[k].ga4 || '—') + '/' + (EVENTS[k].meta || '—'); }));
 })(typeof window !== 'undefined' ? window : null, typeof document !== 'undefined' ? document : null);
